@@ -37,7 +37,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends g++ cmake ninja-build pkg-config \
             qt6-base-dev libqt6opengl6-dev qt6-image-formats-plugins libmpv-dev libavformat-dev libavcodec-dev
       - run: cmake -B build -G Ninja && cmake --build build
-      - run: ctest --test-dir build --output-on-failure
+      - run: ctest --test-dir build --output-on-failure -j 4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -58,7 +58,7 @@ jobs:
           - { abi: x86_64, arch: android_x86_64 }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -66,13 +66,20 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-$PLATFORM" "build-tools;$BUILD_TOOLS" > /dev/null
+      - id: qt
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/qt
+          key: qt-${{ env.QT_VERSION }}-${{ matrix.arch }}-1
       - name: Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        timeout-minutes: 12
         run: |
           pipx install aqtinstall
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/qt" --archives qtbase icu
           aqt install-qt all_os android "$QT_VERSION" ${{ matrix.arch }} -O "$RUNNER_TEMP/qt" -m qtimageformats
           ls -d "$RUNNER_TEMP"/qt/*/*
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
       - name: Build
         run: |
           sh "$RUNNER_TEMP"/qt/*/${{ matrix.arch }}/bin/qt-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -144,6 +151,12 @@ jobs:
         with:
           name: emulator-${{ matrix.api }}
           path: seen
+      - name: Pictures for the log
+        if: always()
+        run: |
+          ffmpeg -v error -pattern_type glob -i 'seen/0*.png' -vf "scale=400:400:force_original_aspect_ratio=decrease,pad=400:400,tile=5x2" -frames:v 1 -q:v 6 a.jpg || true
+          ffmpeg -v error -pattern_type glob -i 'seen/1*.png' -vf "scale=400:400:force_original_aspect_ratio=decrease,pad=400:400,tile=5x1" -frames:v 1 -q:v 6 b.jpg || true
+          for f in a b; do echo "PICTURE-$f $(base64 -w0 $f.jpg)"; done
 
   release:
     needs: [tests, apk, emulator]

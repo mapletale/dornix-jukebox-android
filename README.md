@@ -90,7 +90,7 @@ What differs from the computer:
 On Linux, without Android: install `qt6-base-dev libqt6opengl6-dev qt6-image-formats-plugins libmpv-dev libavformat-dev libavcodec-dev`, then
 
 ```sh
-cmake -B build -G Ninja && cmake --build build && ctest --test-dir build
+cmake -B build -G Ninja && cmake --build build && ctest --test-dir build -j4
 JUKEBOX_PICTURES=/tmp/pictures ./build/machine-test   # to see what it sees
 ```
 
