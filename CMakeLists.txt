@@ -87,7 +87,7 @@ target_link_libraries(jukebox-core PUBLIC Qt6::Gui Qt6::OpenGL Qt6::Network PRIV
 
 if(ANDROID)
   target_sources(jukebox-core PRIVATE src/system/android.cpp src/system/android.h src/system/desktop_android.cpp)
-  target_link_libraries(jukebox-core PRIVATE Qt6::CorePrivate log)
+  target_link_libraries(jukebox-core PRIVATE log)
 
   # The sources for the package: ours, and the build script of this very version of Qt with one addition.
   # libmpv was built with a newer C++ library than Qt. The newer one serves both, the older one does not.

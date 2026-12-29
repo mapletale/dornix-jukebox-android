@@ -75,10 +75,10 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
       - name: Build
         run: |
-          "$RUNNER_TEMP"/qt/*/${{ matrix.arch }}/bin/qt-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          sh "$RUNNER_TEMP"/qt/*/${{ matrix.arch }}/bin/qt-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$(echo "$RUNNER_TEMP"/qt/*/gcc_64)" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK"
-          cmake --build build --target apk
+          cmake --build build --target apk -- -k 0
           find build -name '*.apk'
       # With a key of your own in the secrets an update installs over the version before it. Without
       # one the key is made on the spot, and the old version has to be removed first.
