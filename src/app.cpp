@@ -6,6 +6,9 @@
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
+#ifdef Q_OS_ANDROID
+#include <QtCore/private/qandroidextras_p.h>
+#endif
 #include <cstring>
 #include <thread>
 
@@ -36,9 +39,9 @@ std::optional<int> runHelperRole(int argc, char **argv)
     if (colon < 0)
         return std::nullopt;
     setIdentity();
-    QCoreApplication app(argc, argv);
     // Android wants an answer from every service within twenty seconds, or it takes the process away.
-    // Qt gives it as soon as its own loop is running, so the librarian works beside it.
+    // Qt holds the answer back until this object exists. The librarian works in a thread beside it.
+    QAndroidService app(argc, argv);
     std::thread(runLibrarian, QFile::encodeName(homeFolder() + u'/' + QString::fromLatin1(process.mid(colon + 1)) + u".sock"_s)).detach();
     return app.exec();
 #else

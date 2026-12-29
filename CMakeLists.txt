@@ -86,6 +86,8 @@ target_compile_options(jukebox-core PRIVATE -Wall -Wextra -Wpedantic -Wno-missin
 target_link_libraries(jukebox-core PUBLIC Qt6::Gui Qt6::OpenGL Qt6::Network PRIVATE miniaudio sound)
 
 if(ANDROID)
+  find_package(Qt6 REQUIRED COMPONENTS CorePrivate) # QAndroidService, see app.cpp
+  target_link_libraries(jukebox-core PRIVATE Qt6::CorePrivate)
   target_sources(jukebox-core PRIVATE src/system/android.cpp src/system/android.h src/system/desktop_android.cpp)
   target_link_libraries(jukebox-core PRIVATE log)
 
