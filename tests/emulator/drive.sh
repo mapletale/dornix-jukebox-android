@@ -39,6 +39,11 @@ turn() { # 0 upright, 1 on its side
 
 trap 'adb logcat -d > "$out/logcat.txt"; log > "$out/jukebox.log"' EXIT
 adb root; adb wait-for-device; sleep 3
+# A freshly made telephone is busy with itself, and "the home screen isn't responding" would cover ours.
+adb shell settings put global hide_error_dialogs 1
+wait_for 120 '[ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ]'
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+adb shell input keyevent KEYCODE_HOME
 adb logcat -c
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb install -g "$apk" || exit 1
