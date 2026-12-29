@@ -23,6 +23,19 @@ position() { session | sed -n 's/.*"pos":\([0-9.]*\).*/\1/p'; }
 track() { session | sed -n 's/.*"track":\([0-9]*\).*/\1/p'; }
 alive() { adb shell pidof $app > /dev/null; }
 tap() { adb shell input tap "$1" "$2"; }
+top() { adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -1; }
+touch_text() { # a button of the system, by what is written on it
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  local at
+  at=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -iE "text=\"($1)\"" | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  [ -n "$at" ] || return 1
+  set -- $at
+  tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+turn() { # 0 upright, 1 on its side
+  adb shell settings put system user_rotation "$1"
+  [ "$api" -ge 30 ] && adb shell cmd window user-rotation lock "$1"
+}
 
 trap 'adb logcat -d > "$out/logcat.txt"; log > "$out/jukebox.log"' EXIT
 adb root; adb wait-for-device; sleep 3
@@ -31,7 +44,6 @@ api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 adb install -g "$apk" || exit 1
 adb shell mkdir -p /sdcard/Music
 adb push "$music" /sdcard/Music/Jukebox > /dev/null
-[ "$api" -ge 30 ] && adb shell appops set $app MANAGE_EXTERNAL_STORAGE allow
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -40,7 +52,21 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 # The first start asks for a folder.
 adb shell am start -W -n $app/.JukeboxActivity
 check "the first picture" 'wait_for 60 "log | grep -q \"the first picture\""'
+size=$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*'); W=${size%x*} H=${size#*x}
 sleep 4; picture 01-first
+tap $((W * 787 / 1000)) $((H * 43 / 100)) # Choose folder
+if [ "$api" -ge 30 ]; then
+  check "asks for the files" 'wait_for 15 "top | grep -q settings"'
+  sleep 2; picture 01a-permission
+  adb shell appops set $app MANAGE_EXTERNAL_STORAGE allow
+  adb shell input keyevent KEYCODE_BACK
+fi
+check "the window with folders" 'wait_for 20 "top | grep -q documentsui"'
+sleep 3; picture 01b-folders
+check "a folder is chosen" 'wait_for 10 "touch_text \"use this folder|select\""'
+sleep 2; touch_text allow # since Android 10
+check "and the jukebox knows its path" 'wait_for 15 "adb shell cat $home/settings.json | grep -q /storage/emulated/0/Music"'
+sleep 6; picture 01c-chosen
 adb shell am force-stop $app
 
 # A folder is chosen by hand in the window of the system, here it is written down.
@@ -53,7 +79,6 @@ check "a cover is ready" 'wait_for 40 "adb shell ls $home/covers | grep -q jpg"'
 sleep 5; picture 02-shelf
 check "two librarians" '[ "$(adb shell ps -A -o NAME | grep -cE "$app:(catalogue|covers)")" = 2 ]'
 
-size=$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*'); W=${size%x*} H=${size#*x}
 adb shell input swipe $((W * 7 / 10)) $((H * 4 / 10)) $((W * 3 / 10)) $((H * 4 / 10)) 200
 sleep 2; picture 03-swiped
 adb shell input swipe $((W * 3 / 10)) $((H * 4 / 10)) $((W * 9 / 10)) $((H * 4 / 10)) 200
@@ -85,8 +110,9 @@ check "and the music did not notice" playing
 adb shell am start -n $app/.JukeboxActivity; sleep 5; picture 06-back
 
 # Lying on its side
-adb shell settings put system user_rotation 1; sleep 7; picture 07-landscape
-adb shell settings put system user_rotation 0; sleep 6; picture 08-upright
+turn 1; sleep 7; picture 07-landscape
+check "turned on its side" '[ "$(od -An -j16 -N8 -t u1 "$out/07-landscape.png" | awk "{ print (\$1*16777216+\$2*65536+\$3*256+\$4 > \$5*16777216+\$6*65536+\$7*256+\$8) }")" = 1 ]'
+turn 0; sleep 6; picture 08-upright
 check "Back returns to the shelf" 'adb shell input keyevent KEYCODE_BACK; wait_for 10 "! playing"'
 sleep 3; picture 09-shelf
 adb shell input keyevent KEYCODE_BACK; sleep 2
