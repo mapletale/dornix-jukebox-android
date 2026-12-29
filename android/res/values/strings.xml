@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dornix Jukebox</string>
+    <string name="channel">The record that is on</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next song</string>
+    <string name="previous">Previous song</string>
+    <string name="allow_files">Allow access to the files, and the jukebox will see your music</string>
+    <string name="no_such_folder">The jukebox cannot read this folder. Choose one in the memory of the phone or on its card</string>
+</resources>

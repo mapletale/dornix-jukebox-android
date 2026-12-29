@@ -1,0 +1,122 @@
+#!/bin/bash
+# Drives the real program on a running emulator: drive.sh APK MUSIC RESULTS
+# Every check prints a line. The pictures and the logs stay in RESULTS.
+apk="$1" music="$2" out="$3" app=com.dornix.jukebox home=/data/data/com.dornix.jukebox/files
+mkdir -p "$out"
+bad=0
+check() { # name, command
+  if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=$((bad + 1)); fi | tee -a "$out/result.txt"
+  grep -q "^WRONG $1$" "$out/result.txt" && bad=1
+}
+wait_for() { # seconds, command
+  for _ in $(seq "$1"); do eval "$2" && return 0; sleep 1; done
+  return 1
+}
+picture() { adb exec-out screencap -p > "$out/$1.png"; }
+log() { adb shell cat $home/jukebox.log 2> /dev/null; }
+# The first active session of ours: "state=PlaybackState {state=3, position=..." (names since Android 14)
+state() { adb shell dumpsys media_session | grep -A30 "DornixJukebox" | grep -m1 -o 'state=[A-Z]*(*[0-9])*, position=[0-9]*'; }
+playing() { state | grep -qE 'state=(3|PLAYING)'; }
+paused() { state | grep -qE 'state=(2|PAUSED)'; }
+session() { adb shell cat $home/session.json 2> /dev/null; }
+position() { session | sed -n 's/.*"pos":\([0-9.]*\).*/\1/p'; }
+track() { session | sed -n 's/.*"track":\([0-9]*\).*/\1/p'; }
+alive() { adb shell pidof $app > /dev/null; }
+tap() { adb shell input tap "$1" "$2"; }
+
+trap 'adb logcat -d > "$out/logcat.txt"; log > "$out/jukebox.log"' EXIT
+adb root; adb wait-for-device; sleep 3
+adb logcat -c
+api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+adb install -g "$apk" || exit 1
+adb shell mkdir -p /sdcard/Music
+adb push "$music" /sdcard/Music/Jukebox > /dev/null
+[ "$api" -ge 30 ] && adb shell appops set $app MANAGE_EXTERNAL_STORAGE allow
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+
+# The first start asks for a folder.
+adb shell am start -W -n $app/.JukeboxActivity
+check "the first picture" 'wait_for 60 "log | grep -q \"the first picture\""'
+sleep 4; picture 01-first
+adb shell am force-stop $app
+
+# A folder is chosen by hand in the window of the system, here it is written down.
+echo '{"root":"/storage/emulated/0/Music/Jukebox","sounds":true,"volume":1,"endless":true}' > settings.json
+adb push settings.json $home/settings.json > /dev/null
+adb shell "chown \$(stat -c %u:%g $home) $home/settings.json; chmod 600 $home/settings.json; restorecon $home/settings.json"
+adb shell am start -W -n $app/.JukeboxActivity
+check "the catalogue is written" 'wait_for 90 "adb shell ls $home/library.cbor > /dev/null 2>&1"'
+check "a cover is ready" 'wait_for 40 "adb shell ls $home/covers | grep -q jpg"'
+sleep 5; picture 02-shelf
+check "two librarians" '[ "$(adb shell ps -A -o NAME | grep -cE "$app:(catalogue|covers)")" = 2 ]'
+
+size=$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*'); W=${size%x*} H=${size#*x}
+adb shell input swipe $((W * 7 / 10)) $((H * 4 / 10)) $((W * 3 / 10)) $((H * 4 / 10)) 200
+sleep 2; picture 03-swiped
+adb shell input swipe $((W * 3 / 10)) $((H * 4 / 10)) $((W * 9 / 10)) $((H * 4 / 10)) 200
+sleep 2
+tap $((W / 2)) $((H * 4 / 10)) # the sleeve in the middle
+check "a record plays" 'wait_for 30 playing'
+sleep 6; picture 04-playing
+a=$(position); sleep 7; b=$(position)
+check "the needle moves ($a, $b)" '[ -n "$a" ] && awk "BEGIN { exit !($b > $a + 3) }"'
+
+# Out of sight
+adb shell input keyevent KEYCODE_HOME; sleep 5
+a=$(position); sleep 7; b=$(position)
+check "plays on in the background ($a, $b)" 'awk "BEGIN { exit !($b > $a + 3) }"'
+check "a foreground service" 'adb shell dumpsys activity services $app | grep -q "isForeground=true"'
+a=$(track); adb shell input keyevent KEYCODE_MEDIA_NEXT
+check "next song from the headphones" 'wait_for 15 "[ \"\$(track)\" -gt \"$a\" ]"'
+sleep 3; adb shell input keyevent KEYCODE_MEDIA_PAUSE
+check "pause from the headphones" 'wait_for 10 paused'
+adb shell input keyevent KEYCODE_MEDIA_PLAY
+check "play from the headphones" 'wait_for 10 playing'
+adb shell cmd statusbar expand-notifications; sleep 3; picture 05-notification
+adb shell cmd statusbar collapse
+
+# The system takes the librarians away
+adb shell "kill -9 \$(pidof $app:catalogue) \$(pidof $app:covers)"
+check "the librarians come back" 'wait_for 60 "[ \"\$(adb shell ps -A -o NAME | grep -cE \"$app:(catalogue|covers)\")\" = 2 ]"'
+check "and the music did not notice" playing
+adb shell am start -n $app/.JukeboxActivity; sleep 5; picture 06-back
+
+# Lying on its side
+adb shell settings put system user_rotation 1; sleep 7; picture 07-landscape
+adb shell settings put system user_rotation 0; sleep 6; picture 08-upright
+check "Back returns to the shelf" 'adb shell input keyevent KEYCODE_BACK; wait_for 10 "! playing"'
+sleep 3; picture 09-shelf
+adb shell input keyevent KEYCODE_BACK; sleep 2
+check "Back on the shelf goes home, the program stays" 'alive && ! adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q $app'
+
+# The last record of all is short: the next one follows it by itself, out of sight too.
+adb shell am force-stop $app; adb shell rm $home/session.json
+clara='{"root":"/storage/emulated/0/Music/Jukebox/Clara","sounds":false,"endless":true}'
+adb push "$music/Dora - Single.opus" /sdcard/Music/Jukebox/Clara/ > /dev/null
+echo "$clara" > settings.json; adb push settings.json $home/settings.json > /dev/null
+adb shell "chown \$(stat -c %u:%g $home) $home/settings.json; restorecon $home/settings.json"
+adb shell setprop debug.jukebox.render gl # and this time through OpenGL
+adb shell am start -W -n $app/.JukeboxActivity; sleep 12; picture 10-gl-shelf
+tap $((W / 2)) $((H * 4 / 10))
+check "plays with OpenGL" 'wait_for 30 playing'
+sleep 1; picture 11-gl-playing
+first=$(session | sed -n 's/.*"album":"\([^"]*\)".*/\1/p')
+adb shell input keyevent KEYCODE_HOME
+check "the next record in the background" 'wait_for 40 "session | grep album | grep -qv \"$first\""'
+check "and it plays" 'wait_for 15 playing'
+
+# A crash: the needle returns to its place.
+adb shell am start -n $app/.JukeboxActivity; sleep 2
+adb shell "kill -SEGV \$(pidof $app)"; sleep 4
+check "a crash leaves a mark" 'adb shell ls $home/crashed > /dev/null 2>&1'
+adb shell am start -W -n $app/.JukeboxActivity
+check "after a crash the record goes on" 'wait_for 40 playing'
+picture 12-after-crash
+log > "$out/jukebox.log"; adb logcat -d > "$out/logcat.txt"
+check "no crash of our own" '[ "$(grep -c "Fatal signal" "$out/logcat.txt")" -le 1 ] && ! grep -q "FATAL EXCEPTION" "$out/logcat.txt"'
+cat "$out/jukebox.log"
+echo; cat "$out/result.txt"
+! grep -q ^WRONG "$out/result.txt"

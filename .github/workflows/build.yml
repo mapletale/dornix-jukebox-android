@@ -1,0 +1,164 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release with the version from CMakeLists.txt
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.10'
+  NDK: 27.2.12479018
+  PLATFORM: '36'
+  BUILD_TOOLS: 36.0.0
+
+jobs:
+  # The whole jukebox without a screen, on sizes of telephones and tablets.
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      JUKEBOX_PICTURES: ${{ github.workspace }}/pictures
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ cmake ninja-build pkg-config \
+            qt6-base-dev libqt6opengl6-dev qt6-image-formats-plugins libmpv-dev libavformat-dev libavcodec-dev
+      - run: cmake -B build -G Ninja && cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
+
+  apk:
+    name: APK (${{ matrix.abi }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, arch: android_arm64_v8a }
+          - { abi: armeabi-v7a, arch: android_armv7 }
+          - { abi: x86_64, arch: android_x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android SDK and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-$PLATFORM" "build-tools;$BUILD_TOOLS" > /dev/null
+      - name: Qt
+        run: |
+          pipx install aqtinstall
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/qt" --archives qtbase icu
+          aqt install-qt all_os android "$QT_VERSION" ${{ matrix.arch }} -O "$RUNNER_TEMP/qt" -m qtimageformats
+          ls -d "$RUNNER_TEMP"/qt/*/*
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Build
+        run: |
+          "$RUNNER_TEMP"/qt/*/${{ matrix.arch }}/bin/qt-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$(echo "$RUNNER_TEMP"/qt/*/gcc_64)" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" -DANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK"
+          cmake --build build --target apk
+          find build -name '*.apk'
+      # With a key of your own in the secrets an update installs over the version before it. Without
+      # one the key is made on the spot, and the old version has to be removed first.
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/key.jks"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$key"
+          else
+            KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$key" -storepass "$KEYSTORE_PASSWORD" -alias jukebox -keyalg RSA -keysize 3072 -validity 10000 -dname CN=Dornix
+          fi
+          export KEYSTORE_PASSWORD
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          apk="$(find build -path '*/outputs/apk/*' -name '*.apk' | head -1)"
+          "$tools/zipalign" -f -P 16 4 "$apk" aligned.apk
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --out dornix-jukebox-${{ matrix.abi }}.apk aligned.apk
+          "$tools/apksigner" verify --print-certs dornix-jukebox-${{ matrix.abi }}.apk
+          "$tools/aapt2" dump badging dornix-jukebox-${{ matrix.abi }}.apk | head -5
+          unzip -l dornix-jukebox-${{ matrix.abi }}.apk | grep '\.so'
+          ls -l *.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dornix-jukebox-${{ matrix.abi }}
+          path: dornix-jukebox-${{ matrix.abi }}.apk
+
+  # A telephone that is not there: installs the package, plays a record, goes to the home screen.
+  emulator:
+    name: Emulator (Android ${{ matrix.android }})
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 9, api: 28 }
+          - { android: 14, api: 34 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dornix-jukebox-x86_64
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          bash tests/emulator/music.sh music
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/emulator/drive.sh dornix-jukebox-x86_64.apk music seen
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.api }}
+          path: seen
+
+  release:
+    needs: [tests, apk, emulator]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dornix-jukebox-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          gh release create "$version" --target "$GITHUB_SHA" --title "Dornix Jukebox $version" --generate-notes *.apk

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wood">#0b0605</color>
+    <style name="Jukebox" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wood</item>
+        <item name="android:statusBarColor">@color/wood</item>
+        <item name="android:navigationBarColor">@color/wood</item>
+    </style>
+</resources>

@@ -1,0 +1,24 @@
+Dornix Jukebox itself is under the GNU General Public License, version 3 or later: see LICENSE.
+It uses the following third-party work.
+
+Qt 6 (Core, Gui, OpenGL, Network, Image Formats)
+  License: GNU Lesser General Public License, version 3. Linked dynamically.
+  https://www.qt.io
+
+mpv (libmpv) and FFmpeg, as built for Android by Jarne Demeulemeester
+  License: GNU General Public License, version 3 or later, for the build as a whole. Linked dynamically.
+  Package: dev.jdtech.mpv:libmpv on Maven Central, the version is in CMakeLists.txt.
+  Sources and build scripts: https://github.com/jarnedemeulemeester/libmpv-android
+  https://mpv.io, https://ffmpeg.org
+
+  third_party/mpv holds the header of libmpv (ISC), third_party/ffmpeg the headers of FFmpeg 9.1
+  (LGPL, version 2.1 or later). The headers have to be of the same major version as the libraries.
+
+miniaudio 0.11.22, by David Reid
+  License: public domain (Unlicense) or MIT No Attribution. Source: third_party/miniaudio.h
+  https://miniaud.io
+
+Fonts: Yellowtail, Sofia Sans Extra Condensed, PT Mono, Dela Gothic One, Yeseva One, Poiret One,
+Seymour One, Oranienbaum, Kelly Slab, Lobster
+  License: SIL Open Font License 1.1, or Apache 2.0 for Yellowtail. The fonts were reduced to the
+  letters the jukebox needs and renamed. Full texts: assets/fonts/LICENSES.txt
