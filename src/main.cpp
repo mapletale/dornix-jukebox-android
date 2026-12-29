@@ -82,16 +82,13 @@ int main(int argc, char **argv)
 
         bool readable = android::mayReadFiles();
         QElapsedTimer away;
-        QObject::connect(&app, &QGuiApplication::applicationStateChanged, &machine, [&](Qt::ApplicationState state) {
-            if (state == Qt::ApplicationHidden || state == Qt::ApplicationSuspended) {
-                machine.setAsleep(true);
-                if (!away.isValid())
-                    away.start();
+        android::callbacks().shown = [&](bool on) {
+            logLine(on ? u"in sight"_s : u"out of sight"_s);
+            machine.setAsleep(!on);
+            if (!on) {
+                away.start();
                 return;
             }
-            machine.setAsleep(false);
-            if (state != Qt::ApplicationActive)
-                return;
             const bool now = android::mayReadFiles();
             if (std::exchange(wantsFolder, false) && now)
                 android::pickFolder(startAt);
@@ -99,7 +96,7 @@ int main(int argc, char **argv)
                 machine.lookSoon();
             readable = now;
             away.invalidate();
-        });
+        };
 
         // Two crashes in a row: do not put on the same record again.
         machine.begin(crashes == 1);
@@ -107,7 +104,7 @@ int main(int argc, char **argv)
             android::askToReadFiles(); // taken away since last time
         screen.show();
         code = app.exec();
-        android::callbacks().folderPicked = {};
+        android::callbacks() = {};
         screen.window()->hide();
     }
     QFile::remove(starting);

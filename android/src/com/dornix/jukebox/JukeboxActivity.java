@@ -22,6 +22,18 @@ public class JukeboxActivity extends QtActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        Bridge.tellShown(true);
+    }
+
+    @Override
+    public void onStop() {
+        Bridge.tellShown(false);
+        super.onStop();
+    }
+
+    @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (request == PICK_FOLDER) {
             if (result == RESULT_OK && data != null && data.getData() != null)

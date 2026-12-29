@@ -154,9 +154,10 @@ jobs:
       - name: Pictures for the log
         if: always()
         run: |
-          ffmpeg -v error -pattern_type glob -i 'seen/0*.png' -vf "scale=400:400:force_original_aspect_ratio=decrease,pad=400:400,tile=5x2" -frames:v 1 -q:v 6 a.jpg || true
-          ffmpeg -v error -pattern_type glob -i 'seen/1*.png' -vf "scale=400:400:force_original_aspect_ratio=decrease,pad=400:400,tile=5x1" -frames:v 1 -q:v 6 b.jpg || true
-          for f in a b; do echo "PICTURE-$f $(base64 -w0 $f.jpg)"; done
+          mkdir small
+          for f in seen/*.png; do ffmpeg -v error -i "$f" -vf "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:0" "small/$(basename "$f")" || true; done
+          ffmpeg -v error -pattern_type glob -i 'small/*.png' -vf tile=6x2 -frames:v 1 -q:v 5 a.jpg
+          echo "PICTURE-a $(base64 -w0 a.jpg)"
 
   release:
     needs: [tests, apk, emulator]

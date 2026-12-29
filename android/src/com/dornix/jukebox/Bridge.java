@@ -30,6 +30,15 @@ public class Bridge {
     static native void folderPicked(String path);
     static native void mediaKey(int what); // 0 play or pause, 1 next, 2 previous, 3 stop
     static native void seek(long ms);
+    private static native void shown(boolean on);
+
+    static void tellShown(boolean on) {
+        try {
+            shown(on);
+        } catch (UnsatisfiedLinkError e) {
+            Log.d(TAG, "the C++ side is still loading"); // it begins as if it were in sight
+        }
+    }
 
     private static final HashMap<String, ServiceConnection> librarians = new HashMap<>();
 

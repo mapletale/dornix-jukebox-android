@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QStandardPaths>
 #include <cstring>
+#include <thread>
 
 using namespace Qt::StringLiterals;
 
@@ -36,7 +37,10 @@ std::optional<int> runHelperRole(int argc, char **argv)
         return std::nullopt;
     setIdentity();
     QCoreApplication app(argc, argv);
-    return runLibrarian(QFile::encodeName(homeFolder() + u'/' + QString::fromLatin1(process.mid(colon + 1)) + u".sock"_s));
+    // Android wants an answer from every service within twenty seconds, or it takes the process away.
+    // Qt gives it as soon as its own loop is running, so the librarian works beside it.
+    std::thread(runLibrarian, QFile::encodeName(homeFolder() + u'/' + QString::fromLatin1(process.mid(colon + 1)) + u".sock"_s)).detach();
+    return app.exec();
 #else
     if (argc < 2 || std::strcmp(argv[1], "--librarian") != 0)
         return std::nullopt;

@@ -9,6 +9,7 @@ struct Callbacks {
     std::function<void(QString)> folderPicked;
     std::function<void(int)> mediaKey;  // a Qt::Key
     std::function<void(double)> seek;   // seconds
+    std::function<void(bool)> shown;    // the window came to the front, or went out of sight
 };
 Callbacks &callbacks(); // called in the thread of the window
 

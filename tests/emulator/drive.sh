@@ -92,14 +92,19 @@ sleep 3; picture 09-shelf
 adb shell input keyevent KEYCODE_BACK; sleep 2
 check "Back on the shelf goes home, the program stays" 'alive && ! adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q $app'
 
-# The last record of all is short: the next one follows it by itself, out of sight too.
-adb shell am force-stop $app; adb shell rm $home/session.json
-clara='{"root":"/storage/emulated/0/Music/Jukebox/Clara","sounds":false,"endless":true}'
+folder() { # write the choice of a folder down and start again
+  adb shell am force-stop $app; adb shell rm -f $home/session.json $home/settings.json.bak
+  echo "{\"root\":\"/storage/emulated/0/Music/Jukebox/$1\",\"sounds\":false,\"endless\":true}" > settings.json
+  adb push settings.json $home/settings.json > /dev/null
+  adb shell "chown \$(stat -c %u:%g $home) $home/settings.json; chmod 600 $home/settings.json; restorecon $home/settings.json"
+  adb shell am start -W -n $app/.JukeboxActivity
+  sleep 12
+}
+
+# Two short records follow each other, out of sight too. This time through OpenGL.
 adb push "$music/Dora - Single.opus" /sdcard/Music/Jukebox/Clara/ > /dev/null
-echo "$clara" > settings.json; adb push settings.json $home/settings.json > /dev/null
-adb shell "chown \$(stat -c %u:%g $home) $home/settings.json; restorecon $home/settings.json"
-adb shell setprop debug.jukebox.render gl # and this time through OpenGL
-adb shell am start -W -n $app/.JukeboxActivity; sleep 12; picture 10-gl-shelf
+adb shell setprop debug.jukebox.render gl
+folder Clara; picture 10-gl-shelf
 tap $((W / 2)) $((H * 4 / 10))
 check "plays with OpenGL" 'wait_for 30 playing'
 sleep 1; picture 11-gl-playing
@@ -109,14 +114,17 @@ check "the next record in the background" 'wait_for 40 "session | grep album | g
 check "and it plays" 'wait_for 15 playing'
 
 # A crash: the needle returns to its place.
-adb shell am start -n $app/.JukeboxActivity; sleep 2
+folder Anna
+tap $((W / 2)) $((H * 4 / 10)); wait_for 30 playing; sleep 8
 adb shell "kill -SEGV \$(pidof $app)"; sleep 4
 check "a crash leaves a mark" 'adb shell ls $home/crashed > /dev/null 2>&1'
 adb shell am start -W -n $app/.JukeboxActivity
 check "after a crash the record goes on" 'wait_for 40 playing'
-picture 12-after-crash
+sleep 4; picture 12-after-crash
 log > "$out/jukebox.log"; adb logcat -d > "$out/logcat.txt"
 check "no crash of our own" '[ "$(grep -c "Fatal signal" "$out/logcat.txt")" -le 1 ] && ! grep -q "FATAL EXCEPTION" "$out/logcat.txt"'
+check "nobody else stopped the librarians" '[ "$(grep -c "librarian stopped" "$out/jukebox.log")" -le 2 ]'
 cat "$out/jukebox.log"
+grep -aE "ANR in|Fatal signal|FATAL EXCEPTION|DornixJukebox|Reason: |Timeout executing" "$out/logcat.txt" | head -40
 echo; cat "$out/result.txt"
 ! grep -q ^WRONG "$out/result.txt"

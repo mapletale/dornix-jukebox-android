@@ -43,6 +43,14 @@ void mediaKey(JNIEnv *, jclass, jint what)
     });
 }
 
+void shown(JNIEnv *, jclass, jboolean on)
+{
+    later([on] {
+        if (const auto &f = android::callbacks().shown)
+            f(on);
+    });
+}
+
 void seek(JNIEnv *, jclass, jlong ms)
 {
     later([ms] {
@@ -70,6 +78,7 @@ void start()
         {"folderPicked", "(Ljava/lang/String;)V", reinterpret_cast<void *>(folderPicked)},
         {"mediaKey", "(I)V", reinterpret_cast<void *>(mediaKey)},
         {"seek", "(J)V", reinterpret_cast<void *>(seek)},
+        {"shown", "(Z)V", reinterpret_cast<void *>(shown)},
     };
     if (!env.registerNativeMethods(kBridge, methods, int(std::size(methods))))
         logLine(QStringLiteral("the Java side is missing"));
