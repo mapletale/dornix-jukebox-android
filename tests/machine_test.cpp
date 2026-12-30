@@ -16,7 +16,6 @@
 #include "../src/ui/canvas.h"
 #include "../src/ui/machine.h"
 #include "../src/ui/plate.h"
-#include "../src/ui/words.h"
 
 #include <QGuiApplication>
 #include <QCborArray>
@@ -257,7 +256,6 @@ private slots:
         if (!m_pictures.isEmpty())
             QDir().mkpath(m_pictures);
         QVERIFY(loadFonts());
-        chooseLanguage(qEnvironmentVariable("JUKEBOX_LANGUAGE", u"ru"_s));
         m_window = std::make_unique<QWindow>();
         m_music = qEnvironmentVariable("JUKEBOX_MUSIC");
         if (!m_music.isEmpty())

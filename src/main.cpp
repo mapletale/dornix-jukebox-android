@@ -5,12 +5,10 @@
 #include "ui/canvas.h"
 #include "ui/machine.h"
 #include "ui/window.h"
-#include "ui/words.h"
 
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
-#include <QLocale>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <clocale>
@@ -55,7 +53,6 @@ int main(int argc, char **argv)
     Layout::touch = true;
     if (!loadFonts())
         logLine(u"some fonts are missing"_s);
-    chooseLanguage(QLocale::system().uiLanguages().value(0, QLocale::system().name()));
 
     int code = 0;
     {
