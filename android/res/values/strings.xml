@@ -7,5 +7,5 @@
     <string name="next">Next song</string>
     <string name="previous">Previous song</string>
     <string name="allow_files">Allow access to the files, and the jukebox will see your music</string>
-    <string name="no_such_folder">The jukebox cannot read this folder. Choose one in the memory of the phone or on its card</string>
+    <string name="no_such_folder">The jukebox cannot read this folder. Choose one in the memory of the tablet or on its card</string>
 </resources>

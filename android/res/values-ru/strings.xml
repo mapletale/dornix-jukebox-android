@@ -7,5 +7,5 @@
     <string name="next">Следующая песня</string>
     <string name="previous">Предыдущая песня</string>
     <string name="allow_files">Разрешите доступ к файлам, и джукбокс увидит вашу музыку</string>
-    <string name="no_such_folder">Эту папку джукбокс прочитать не может. Выберите папку в памяти телефона или на карте</string>
+    <string name="no_such_folder">Эту папку джукбокс прочитать не может. Выберите папку в памяти планшета или на карте</string>
 </resources>
