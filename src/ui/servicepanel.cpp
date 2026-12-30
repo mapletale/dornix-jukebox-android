@@ -48,22 +48,28 @@ void ServicePanel::repaint()
     const Words &t = words();
     // On a narrow screen everything shrinks together.
     const double u = qMin(m_L.u, m_L.W * 0.92 / 84), W = 84 * u, side = 5.2 * u;
-    const double pickW = qMax(textWidth(t.pick, Face::Black, 3.3 * u), textWidth(t.rescan, Face::Black, 3.3 * u)) + 5.2 * u, pickH = 6.3 * u, gap = 1.6 * u;
+    const QString captions[] = {t.pick, t.rescan, t.name};
+    double pickW = 0;
+    for (const QString &s : captions)
+        pickW = qMax(pickW, textWidth(s, Face::Black, 3.3 * u) + 5.2 * u);
+    const double pickH = 6.3 * u, gap = 1.6 * u;
     const QString folder = m_folder.isEmpty() ? t.noFolder : m_folder;
     const double room = W - side * 2 - pickW - 3 * u;
     const QStringList path = wrapped(folder, Face::Mono, 1.9 * u, room, 3, false, true);
     const QStringList help = wrapped(Layout::touch ? t.helpTouch : t.help.arg(m_quit), Face::Text, 2.45 * u, W - side * 2, 6);
 
     const double labelH = 3.5 * 1.1 * u, pathLine = 1.9 * 1.3 * u;
-    const double row0 = qMax(labelH + 0.6 * u + double(path.size()) * pathLine, pickH * 2 + gap) + 3.8 * u, row = 4.4 * u + 3.8 * u;
-    const double H = (4 + 5.4 + 1.6) * u + row0 + row * 2 + 1.8 * u + double(help.size()) * 2.45 * 1.32 * u + 3.6 * u;
+    const double row0 = qMax(labelH + 0.6 * u + double(path.size()) * pathLine, pickH * 2 + gap) + 3.8 * u, row = 4.4 * u + 3.8 * u, rowL = pickH + 2.6 * u;
+    const double H = (4 + 5.4 + 1.6) * u + row0 + rowL + row * 2 + 1.8 * u + double(help.size()) * 2.45 * 1.32 * u + 3.6 * u;
     m_box = QRectF((m_L.W - W) / 2, (m_L.H - H) / 2, W, H);
     const double x = m_box.x() + side, right = m_box.right() - side;
     double y = m_box.y() + 11 * u;
     for (int i = 0; i < 2; ++i)
         m_buttons[i] = QRectF(right - pickW, y + (row0 - gap) / 2 + (i ? gap : -pickH), pickW, pickH);
+    m_languageRow = QRectF(x, y + row0, right - x, rowL);
+    m_buttons[2] = QRectF(right - pickW, y + row0 + (rowL - pickH) / 2, pickW, pickH);
     for (int i = 0; i < 2; ++i) {
-        const double top = y + row0 + row * i;
+        const double top = y + row0 + rowL + row * i;
         m_rows[i] = QRectF(x, top, right - x, row);
         m_switches[i] = QRectF(right - 9 * u, top + (row - 4.4 * u) / 2, 9 * u, 4.4 * u);
     }
@@ -90,6 +96,8 @@ void ServicePanel::repaint()
             ty += pathLine;
         }
         p.setPen(kText);
+        rule(m_languageRow.top());
+        drawText(p, t.language, Face::Bold, 3.5 * u, x, baselineIn(m_languageRow.top(), rowL, 3.5 * u, Face::Bold));
         const QString labels[] = {t.sounds, t.endless};
         for (int i = 0; i < 2; ++i) {
             rule(m_rows[i].top());
@@ -104,7 +112,7 @@ void ServicePanel::repaint()
             hy += 2.45 * 1.32 * u;
         }
     });
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < 3; ++i) {
         const QRectF at = m_buttons[i];
         m_button[i] = paintSprite(at, 2 * u, m_dpr, [&](QPainter &p) {
             const QPainterPath shape = rounded(at, 1.2 * u);
@@ -113,7 +121,7 @@ void ServicePanel::repaint()
             });
             innerShadow(p, shape, {rgba(255, 255, 255, .8), 0.2 * u, 0, 0.25 * u});
             p.setPen(QColor(0x4a1d06));
-            drawText(p, i ? t.rescan : t.pick, Face::Black, 3.3 * u, at.center().x(), baselineIn(at.top(), pickH, 3.3 * u, Face::Black), Align::Center);
+            drawText(p, captions[i], Face::Black, 3.3 * u, at.center().x(), baselineIn(at.top(), pickH, 3.3 * u, Face::Black), Align::Center);
         });
         m_buttonHot[i] = {brightened(m_button[i].image, 1.07), m_button[i].at};
         m_buttonDown[i] = {brightened(m_button[i].image, 0.92), m_button[i].at};
@@ -150,7 +158,7 @@ void ServicePanel::paint(QPainter &p) const
     if (!m_open)
         return;
     m_base.draw(p);
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 3; ++i)
         (m_hover == Pick + i ? (m_pressed ? m_buttonDown : m_buttonHot) : m_button)[i].draw(p);
     const double u = m_switches[0].height() / 4.4;
     for (int i = 0; i < 2; ++i) {
@@ -173,10 +181,10 @@ void ServicePanel::paint(QPainter &p) const
 
 ServicePanel::Part ServicePanel::partAt(const QPointF &p) const
 {
-    return !m_open ? Nothing : m_buttons[0].contains(p) ? Pick : m_buttons[1].contains(p) ? Rescan : m_rows[0].contains(p) ? Sounds : m_rows[1].contains(p) ? Endless : Nothing;
+    return !m_open ? Nothing : m_buttons[0].contains(p) ? Pick : m_buttons[1].contains(p) ? Rescan : m_languageRow.contains(p) ? Language : m_rows[0].contains(p) ? Sounds : m_rows[1].contains(p) ? Endless : Nothing;
 }
 
 void ServicePanel::moveFocus(int d)
 {
-    m_focus = Part(m_focus == Nothing ? (d > 0 ? Pick : Endless) : (m_focus - 1 + d + 4) % 4 + 1);
+    m_focus = Part(m_focus == Nothing ? (d > 0 ? Pick : Endless) : (m_focus - 1 + d + Endless) % Endless + 1);
 }

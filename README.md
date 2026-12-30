@@ -39,7 +39,7 @@ Why all files: the decoders open files by their paths, and Android does not coun
 
 The music goes on when the screen is off or another program is open. The lock screen, the notification and the buttons of headphones control it. It pauses for a telephone call and when the headphones are pulled out. A keyboard works as on a computer: arrows, space, typing the name of an artist.
 
-The jukebox speaks English or Russian, whichever fits your system.
+The jukebox speaks English. Behind the service door it can be switched to Russian. The names of records and songs may be in any language.
 
 **[How to arrange your music in folders](docs/music.md)**
 

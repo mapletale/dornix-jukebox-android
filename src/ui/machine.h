@@ -62,6 +62,7 @@ public:
 signals:
     void quitRequested();
     void leaveRequested(); // "Back" on a shelf at rest: out of sight, but not out of memory
+    void languageChanged(const QString &code);
     void folderDialogRequested(const QString &startAt);
     void frameNeeded();
 
@@ -94,6 +95,7 @@ private:
     void openPanel(bool on);
     void usePanel(ServicePanel::Part part);
     void lookAgain();
+    void changeLanguage();
     void tellDesktop();
     void saveSession();
     void pressKey();

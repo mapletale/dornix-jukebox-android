@@ -103,7 +103,7 @@ public class PlaybackService extends Service {
                 .setOnAudioFocusChangeListener(this::focusChanged, main).build();
         awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dornix:record");
         awake.setReferenceCounted(false);
-        final NotificationChannel channel = new NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW);
+        final NotificationChannel channel = new NotificationChannel(CHANNEL, Bridge.text(this, R.string.channel), NotificationManager.IMPORTANCE_LOW);
         channel.setShowBadge(false);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         session = new MediaSession(this, "DornixJukebox");
@@ -257,7 +257,7 @@ public class PlaybackService extends Service {
 
     private Notification.Action button(int key, int icon, int name) {
         final Intent press = new Intent(this, PlaybackService.class).setAction(ACTION).putExtra(KEY, key);
-        return new Notification.Action.Builder(Icon.createWithResource(this, icon), getString(name),
+        return new Notification.Action.Builder(Icon.createWithResource(this, icon), Bridge.text(this, name),
                 PendingIntent.getService(this, key + 1, press, PendingIntent.FLAG_IMMUTABLE)).build();
     }
 
@@ -265,7 +265,7 @@ public class PlaybackService extends Service {
         final Notification.Builder b = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_record).setContentIntent(window())
                 .setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(false).setOngoing(now.state == PLAYING);
         if (now.state == STOPPED)
-            return b.setContentTitle(getString(R.string.app_name)).build();
+            return b.setContentTitle(Bridge.text(this, R.string.app_name)).build();
         final boolean playing = now.state == PLAYING;
         return b.setContentTitle(now.title).setContentText(now.artist).setSubText(now.album).setLargeIcon(cover)
                 .addAction(button(PREVIOUS, R.drawable.ic_previous, R.string.previous))

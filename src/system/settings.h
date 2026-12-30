@@ -17,6 +17,7 @@ public:
     double volume = 1;    // 0..1
     bool sounds = true;   // noises of the mechanism
     bool endless = false; // put on the next record by itself
+    QString language = QStringLiteral("en");
     QString last;         // id of the record that was on last
 
     void saveSoon() { m_timer.start(500); }

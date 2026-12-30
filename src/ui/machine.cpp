@@ -102,6 +102,8 @@ Machine::Machine(const QString &home, QWindow *window, QObject *parent)
     : QObject(parent), m_home(home), m_window(window), m_settings(home), m_librarian(home), m_player(home),
       m_rack([this](const Album &a, std::function<void(QString)> done) { m_librarian.requestCover(a, std::move(done)); })
 {
+    speak(m_settings.language);
+    m_settings.language = words().code; // it may have been one that is gone
     m_clock.start();
     connect(&m_librarian, &LibrarianClient::albumsReady, this, &Machine::gotAlbums);
     connect(&m_librarian, &LibrarianClient::unreachable, this, [this] {
@@ -900,6 +902,10 @@ void Machine::usePanel(ServicePanel::Part part)
         lookAgain();
         return;
     }
+    if (part == ServicePanel::Language) {
+        changeLanguage();
+        return;
+    }
     if (part == ServicePanel::Nothing)
         return;
     bool &value = part == ServicePanel::Sounds ? m_settings.sounds : m_settings.endless;
@@ -907,6 +913,19 @@ void Machine::usePanel(ServicePanel::Part part)
     m_settings.saveSoon();
     m_panel.setSwitches(m_settings.sounds, m_settings.endless, now());
     say(Sounds::Key);
+}
+
+// Words are on the keys, the labels and the sleeves, so everything is painted anew.
+void Machine::changeLanguage()
+{
+    speak(m_settings.language = nextLanguage());
+    m_settings.saveSoon();
+    m_noted = false;
+    if (m_dpr > 0)
+        resize(m_size, m_dpr);
+    tellDesktop();
+    say(Sounds::Key);
+    emit languageChanged(m_settings.language);
 }
 
 // New music is noticed without this, but not on every network drive.

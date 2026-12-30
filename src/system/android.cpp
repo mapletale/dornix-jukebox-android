@@ -102,6 +102,11 @@ void pickFolder(const QString &at)
     QJniObject::callStaticMethod<void>(kBridge, "pickFolder", "(Ljava/lang/String;)V", QJniObject::fromString(at).object<jstring>());
 }
 
+void speak(const QString &language)
+{
+    QJniObject::callStaticMethod<void>(kBridge, "speak", "(Ljava/lang/String;)V", QJniObject::fromString(language).object<jstring>());
+}
+
 void leave() { QJniObject::callStaticMethod<void>(kBridge, "leave", "()V"); }
 
 void playback(int state, const Playing &s)

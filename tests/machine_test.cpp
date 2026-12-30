@@ -30,6 +30,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLPaintDevice>
 #include <QProcess>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWheelEvent>
@@ -257,7 +258,6 @@ private slots:
         if (!m_pictures.isEmpty())
             QDir().mkpath(m_pictures);
         QVERIFY(loadFonts());
-        chooseLanguage(qEnvironmentVariable("JUKEBOX_LANGUAGE", u"ru"_s));
         m_window = std::make_unique<QWindow>();
         m_music = qEnvironmentVariable("JUKEBOX_MUSIC");
         if (!m_music.isEmpty())
@@ -909,6 +909,43 @@ private slots:
         click(m->layout().lock + QPointF(18, 10));
         QVERIFY(m->panel().isOpen());
         everySize(u"panel-touch"_s);
+    }
+
+    // English until somebody chooses otherwise, whatever the system speaks.
+    void language()
+    {
+        const QString home = m_dir.filePath(u"home-language"_s);
+        const auto part = [&](ServicePanel::Part wanted) {
+            for (double y = 0; y < m_size.h; y += 4)
+                for (double x = 0; x < m_size.w; x += 4)
+                    if (m->panel().partAt({x, y}) == wanted)
+                        return QPointF(x + 2, y + 2);
+            return QPointF();
+        };
+        QLocale::setDefault(QLocale(QLocale::Russian));
+        const auto back = qScopeGuard([] { QLocale::setDefault(QLocale::system()); speak(u"en"_s); });
+        create(m_music, false, home);
+        QVERIFY(until([&] { return m->rack().albums().size() >= 12; }, 30000));
+        QCOMPARE(words().code, u"en"_s);
+        QSignalSpy told(m.get(), &Machine::languageChanged);
+        press(Qt::Key_F2);
+        const QImage english = frame();
+        click(part(ServicePanel::Language));
+        QCOMPARE(words().code, u"ru"_s);
+        QCOMPARE(told.value(0).value(0).toString(), u"ru"_s);
+        QVERIFY(m->panel().isOpen());
+        QVERIFY(frame() != english);
+        everySize(u"panel-russian"_s);
+        press(Qt::Key_F2);
+        everySize(u"shelf-russian"_s);
+        create(m_music, false, home); // remembered
+        QCOMPARE(words().code, u"ru"_s);
+        press(Qt::Key_F2);
+        frame();
+        click(part(ServicePanel::Language));
+        QCOMPARE(words().code, u"en"_s);
+        create(m_music);
+        QCOMPARE(words().code, u"en"_s);
     }
 
     void backButton()
