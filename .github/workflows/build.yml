@@ -151,13 +151,6 @@ jobs:
         with:
           name: emulator-${{ matrix.api }}
           path: seen
-      - name: Pictures for the log
-        if: always()
-        run: |
-          mkdir small
-          for f in seen/*.png; do ffmpeg -v error -i "$f" -vf "scale=480:480:force_original_aspect_ratio=decrease,pad=480:480:(ow-iw)/2:0" "small/$(basename "$f")" || true; done
-          ffmpeg -v error -pattern_type glob -i 'small/*.png' -vf tile=6x3 -frames:v 1 -q:v 5 a.jpg
-          echo "PICTURE-a $(base64 -w0 a.jpg)"
 
   release:
     needs: [tests, apk, emulator]
