@@ -24,18 +24,21 @@
         android:requestLegacyExternalStorage="true"
         android:allowBackup="false">
 
+        <!-- A jukebox lies on its side only, either way up. Android 16 lets programs for API 36 decide that on
+             a tablet only with the property below, and for API 37 not at all: mind it when raising the target. -->
         <activity
             android:name=".JukeboxActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
             android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:screenOrientation="fullUser"
+            android:resizeableActivity="false"
+            android:screenOrientation="userLandscape"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --" />
+            <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
             <!-- Without the window the program must go on: the record turns, the next one is put on. -->
             <meta-data android:name="android.app.background_running" android:value="true" />
         </activity>

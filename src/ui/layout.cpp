@@ -34,9 +34,8 @@ Layout Layout::of(double W, double H)
         L.key = QRectF(W - side + 3 * u, by + 4.8 * u, keyW, keyH);
         L.lock = QPointF(W - L.inset * 0.72, by + 9 * u);
     }
-    L.lockR = (touch ? 2.3 : 1.5) * u;
+    L.lockR = 1.5 * u;
     L.lockHit = touch ? 6.9 * u : L.lockR * 1.5;
-    L.rows = touch ? 1.45 : 1;
     return L;
 }
 
@@ -57,7 +56,7 @@ Deck Deck::of(const Layout &L)
         ky = -0.38;
     } else {
         g.D = qMin(h * 0.87, w * 0.44);
-        const double cw = Layout::touch ? qMin(62 * u, w * 0.34) : qMin(46 * u, w * 0.31);
+        const double cw = qMin(46 * u, w * 0.31);
         g.card = QRectF(w - cw - 5.5 * u, 7 * u, cw, h - 13 * u);
         g.cx = g.card.x() - 4 * u - g.D * 0.665;
         g.cy = h * 0.5;

@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -24,7 +26,7 @@ env:
   BUILD_TOOLS: 36.0.0
 
 jobs:
-  # The whole jukebox without a screen, on sizes of telephones and tablets.
+  # The whole jukebox without a screen, on sizes of tablets.
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -115,7 +117,7 @@ jobs:
           name: dornix-jukebox-${{ matrix.abi }}
           path: dornix-jukebox-${{ matrix.abi }}.apk
 
-  # A telephone that is not there: installs the package, plays a record, goes to the home screen.
+  # Tablets that are not there: installs the package, plays a record, goes to the home screen.
   emulator:
     name: Emulator (Android ${{ matrix.android }})
     needs: apk
@@ -125,8 +127,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: 9, api: 28 }
-          - { android: 14, api: 34 }
+          - { android: 9, api: 28, tablet: Nexus 7 2013 } # its screen is upright by nature
+          - { android: 14, api: 34, tablet: pixel_tablet }
+          - { android: 16, api: 36, tablet: pixel_tablet }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -142,7 +145,7 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.tablet }}
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash tests/emulator/drive.sh dornix-jukebox-x86_64.apk music seen

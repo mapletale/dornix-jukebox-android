@@ -32,14 +32,18 @@ touch_text() { # a button of the system, by what is written on it
   set -- $at
   tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
-turn() { # 0 upright, 1 on its side
+wide() { # the window of the jukebox is wider than tall, however the tablet is held
+  adb shell dumpsys window windows | grep -A40 "Window{.*$app/.*JukeboxActivity" | grep -m1 -oE 'rame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' |
+    tr -c '0-9\n' ' ' | awk '{ ok = $3 - $1 > $4 - $2 } END { exit !ok }'
+}
+turn() { # how the tablet is held: 0 as it was made, 1 a quarter further
   adb shell settings put system user_rotation "$1"
   [ "$api" -ge 30 ] && adb shell cmd window user-rotation lock "$1"
 }
 
 trap 'adb logcat -d > "$out/logcat.txt"; log > "$out/jukebox.log"' EXIT
 adb root; adb wait-for-device; sleep 3
-# A freshly made telephone is busy with itself, and "the home screen isn't responding" would cover ours.
+# A freshly made tablet is busy with itself, and "the home screen isn't responding" would cover ours.
 adb shell settings put global hide_error_dialogs 1
 wait_for 120 '[ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ]'
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
@@ -58,8 +62,10 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 adb shell am start -W -n $app/.JukeboxActivity
 check "the first picture" 'wait_for 60 "log | grep -q \"the first picture\""'
 size=$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*'); W=${size%x*} H=${size#*x}
+[ "$W" -gt "$H" ] || { W=${size#*x} H=${size%x*}; }
+check "the window lies on its side" 'wait_for 10 wide'
 sleep 4; picture 01-first
-tap $((W * 787 / 1000)) $((H * 43 / 100)) # Choose folder
+tap $((W * 657 / 1000)) $((H * 36 / 100)) # Choose folder
 if [ "$api" -ge 30 ]; then
   check "asks for the files" 'wait_for 15 "top | grep -q settings"'
   sleep 2; picture 01a-permission
@@ -114,10 +120,12 @@ check "the librarians come back" 'wait_for 60 "[ \"\$(adb shell ps -A -o NAME | 
 check "and the music did not notice" playing
 adb shell am start -n $app/.JukeboxActivity; sleep 5; picture 06-back
 
-# Lying on its side
-turn 1; sleep 7; picture 07-landscape
-check "turned on its side" '[ "$(od -An -j16 -N8 -t u1 "$out/07-landscape.png" | awk "{ print (\$1*16777216+\$2*65536+\$3*256+\$4 > \$5*16777216+\$6*65536+\$7*256+\$8) }")" = 1 ]'
-turn 0; sleep 6; picture 08-upright
+# However the tablet is held, the jukebox does not stand up.
+turn 1; sleep 7; picture 07-turned
+check "turned, and still on its side" wide
+check "and plays on" playing
+turn 0; sleep 6; picture 08-turned-back
+check "turned back, and still on its side" wide
 check "Back returns to the shelf" 'adb shell input keyevent KEYCODE_BACK; wait_for 10 "! playing"'
 sleep 3; picture 09-shelf
 adb shell input keyevent KEYCODE_BACK; sleep 2

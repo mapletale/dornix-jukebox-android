@@ -43,7 +43,7 @@ void TrackCard::lay()
         artists.insert(t.artist);
     m_rows.clear();
     m_length = 0;
-    const double listW = w - 1.96 * u, row = m_L.rows * u, em = kSize * row;
+    const double listW = w - 1.96 * u, em = kSize * u;
     for (const Track &t : std::as_const(m_album.tracks)) {
         const double room = listW - 2.6 * u - 2.5 * em - textWidth(clockText(t.duration), Face::Bold, em);
         Row r;
@@ -55,7 +55,7 @@ void TrackCard::lay()
             r.artistBelow = textWidth(t.artist, Face::Bold, em * 0.8) > left;
             r.artist = elided(t.artist, Face::Bold, em * 0.8, r.artistBelow ? room : left);
         }
-        r.height = (double(r.title.size()) + r.artistBelow) * kLine * row + 0.84 * row;
+        r.height = (double(r.title.size()) + r.artistBelow) * kLine * u + 0.84 * u;
         m_length += r.height;
         m_rows << r;
     }
@@ -119,7 +119,7 @@ void TrackCard::paintBase()
 
 void TrackCard::paintRows()
 {
-    const double u = m_L.u, row = m_L.rows * u, em = kSize * row;
+    const double u = m_L.u, em = kSize * u;
     m_songs = paintSprite(turn().mapRect(m_list), 1, m_dpr, [&](QPainter &p) {
         p.setTransform(turn(), true);
         for (int i = 0; i < m_rows.size(); ++i) {
@@ -142,7 +142,7 @@ void TrackCard::paintRows()
             };
             const Face face = now ? Face::Bold : Face::Text;
             const double x = m_list.x() + 1.3 * u;
-            double y = baselineIn(top + 0.42 * row, kLine * row, em, Face::Text);
+            double y = baselineIn(top + 0.42 * u, kLine * u, em, Face::Text);
             pen(kRed, 1);
             drawText(p, QString::number(i + 1), Face::Bold, em, x + 1.7 * em, y, Align::Right);
             pen(kInk, now ? 1 : 0.7);
@@ -153,14 +153,14 @@ void TrackCard::paintRows()
                 drawText(p, l, face, em, tx, y);
                 if (bad)
                     p.fillRect(QRectF(tx, y - em * 0.28, textWidth(l, face, em), em * 0.07), p.pen().color());
-                y += kLine * row;
+                y += kLine * u;
             }
             if (!r.artist.isEmpty()) {
                 pen(kInk, now ? 0.9 : 0.75);
                 if (r.artistBelow)
                     drawText(p, r.artist, face, em * 0.8, tx, y);
                 else
-                    drawText(p, r.artist, face, em * 0.8, tx + textWidth(r.title.last() + u' ', face, em), y - kLine * row);
+                    drawText(p, r.artist, face, em * 0.8, tx + textWidth(r.title.last() + u' ', face, em), y - kLine * u);
             }
         }
         // Everything outside the list is wiped away with a smooth edge.

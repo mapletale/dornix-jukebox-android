@@ -463,7 +463,7 @@ void Machine::step()
 
 void Machine::paint(QPainter &p, const QSizeF &size, double dpr)
 {
-    // The pixels of a phone are tiny and many: every one of them is painted while it is fast enough.
+    // The pixels of a tablet are tiny and many: every one of them is painted while it is fast enough.
     dpr = Layout::touch ? qBound(1.0, m_quality > 1 ? dpr * 0.6 : dpr, 4.0) : qBound(1.0, m_quality > 1 ? 1.0 : dpr, 2.5);
     if (size.isEmpty())
         return;

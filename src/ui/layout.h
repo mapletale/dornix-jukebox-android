@@ -15,9 +15,8 @@ struct Layout {
     QRectF stage, dial, key, emblem;
     QPointF lock;
     double lockR = 0, lockHit = 0;           // what is drawn, and what a hand may touch
-    double rows = 1;                         // the songs on the card, larger for fingers
 
-    inline static bool touch = false;        // a phone or a tablet: set once, before the first window
+    inline static bool touch = false;        // fingers instead of a mouse: set once, before the first window. Changes nothing in the looks
 
     static Layout of(double W, double H);
 };

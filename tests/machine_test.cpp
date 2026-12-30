@@ -52,7 +52,7 @@ struct Size {
 QList<Size> sizes()
 {
     if (const QString s = qEnvironmentVariable("JUKEBOX_SIZES"); s.isEmpty()) {
-        return {{360, 800, 3}, {800, 360, 3}, {411, 891, 2.625}, {673, 841, 2.5}, {800, 1280, 1.5}, {1280, 800, 1.5}};
+        return {{1280, 800, 2}, {1024, 768, 2}, {960, 600, 2}, {1333, 800, 1.5}, {892, 412, 2.625}, {800, 1280, 1.5}};
     } else if (s != u"all") {
         QList<Size> out;
         for (const QString &one : s.split(u' ', Qt::SkipEmptyParts))
@@ -857,7 +857,7 @@ private slots:
         QVERIFY2(missing.isEmpty() && silent.isEmpty(), qPrintable(u"not on the shelf: %1; not played: %2"_s.arg(missing.join(u", "_s), silent.join(u", "_s))));
     }
 
-    // ---- what a telephone has and a computer has not
+    // ---- what a tablet has and a computer has not
 
     void swipe(const QPointF &from, const QPointF &to, int ms = 120)
     {
@@ -872,7 +872,7 @@ private slots:
 
     void fingers()
     {
-        const Size before = std::exchange(m_size, {360, 800, 1});
+        const Size before = std::exchange(m_size, {1280, 800, 1});
         const auto restore = qScopeGuard([&] { m_size = before; });
         create(m_music);
         QVERIFY(until([&] { return m->rack().albums().size() >= 12; }, 30000));

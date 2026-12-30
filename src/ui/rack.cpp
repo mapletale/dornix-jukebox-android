@@ -32,7 +32,7 @@ const Album *Rack::current() const { return m_albums.isEmpty() ? nullptr : &m_al
 void Rack::resize(const Layout &L, double dpr)
 {
     const double w = L.stage.width(), h = L.stage.height();
-    m_size = qMin(h * 0.585, w * (L.tall ? (Layout::touch ? 0.72 : 0.62) : w < h * 1.1 ? 0.42 : 0.34));
+    m_size = qMin(h * 0.585, w * (L.tall ? 0.62 : w < h * 1.1 ? 0.42 : 0.34));
     m_px = qBound(16, int(std::lround(m_size * dpr)), 1400);
     m_stageH = h;
     m_still = {};
