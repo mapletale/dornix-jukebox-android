@@ -98,6 +98,11 @@ if(ANDROID)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS android/AndroidManifest.xml)
   find_file(QT_GRADLE_TEMPLATE build.gradle PATHS "${QT6_INSTALL_PREFIX}/src/android/templates" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH REQUIRED)
   file(READ "${QT_GRADLE_TEMPLATE}" gradle)
+  # Qt keeps English only and drops android/res/values-ru without a word.
+  string(REPLACE "resConfig \"en\"" "resConfigs \"en\", \"ru\"" gradle "${gradle}")
+  if(NOT gradle MATCHES "resConfigs")
+    message(FATAL_ERROR "The Gradle template of Qt has changed, the languages have to be named in another way")
+  endif()
   file(WRITE "${PACKAGE}/build.gradle" "${gradle}
 tasks.named('preBuild') {
     doFirst {

@@ -65,7 +65,14 @@ size=$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*'); W=${size%x*} H=${
 [ "$W" -gt "$H" ] || { W=${size#*x} H=${size%x*}; }
 check "the window lies on its side" 'wait_for 10 wide'
 sleep 4; picture 01-first
-tap $((W * 657 / 1000)) $((H * 36 / 100)) # Choose folder
+language() { adb shell cat $home/settings.json 2> /dev/null | grep -q "\"language\": \"$1\""; }
+tap $((W * 657 / 1000)) $((H * 487 / 1000)) # Language
+check "another language" 'wait_for 10 "language ru"'
+sleep 3; picture 01-language
+tap $((W * 657 / 1000)) $((H * 487 / 1000))
+check "and English again" 'wait_for 10 "language en"'
+sleep 3
+tap $((W * 657 / 1000)) $((H * 314 / 1000)) # Choose folder
 if [ "$api" -ge 30 ]; then
   check "asks for the files" 'wait_for 15 "top | grep -q settings"'
   sleep 2; picture 01a-permission
@@ -113,6 +120,8 @@ adb shell input keyevent KEYCODE_MEDIA_PLAY
 check "play from the headphones" 'wait_for 10 playing'
 adb shell cmd statusbar expand-notifications; sleep 3; picture 05-notification
 adb shell cmd statusbar collapse
+button() { adb shell dumpsys notification --noredact | grep -q "\"$1\" ->"; }
+check "an English notification" 'button "Next song"'
 
 # The system takes the librarians away
 adb shell "kill -9 \$(pidof $app:catalogue) \$(pidof $app:covers)"
@@ -131,9 +140,9 @@ sleep 3; picture 09-shelf
 adb shell input keyevent KEYCODE_BACK; sleep 2
 check "Back on the shelf goes home, the program stays" 'alive && ! adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q $app'
 
-folder() { # write the choice of a folder down and start again
+folder() { # write the choice of a folder and of a language down and start again
   adb shell am force-stop $app; adb shell rm -f $home/session.json $home/settings.json.bak
-  echo "{\"root\":\"/storage/emulated/0/Music/Jukebox/$1\",\"sounds\":false,\"endless\":true}" > settings.json
+  echo "{\"root\":\"/storage/emulated/0/Music/Jukebox/$1\",\"sounds\":false,\"endless\":true,\"language\":\"${2:-en}\"}" > settings.json
   adb push settings.json $home/settings.json > /dev/null
   adb shell "chown \$(stat -c %u:%g $home) $home/settings.json; chmod 600 $home/settings.json; restorecon $home/settings.json"
   adb shell am start -W -n $app/.JukeboxActivity
@@ -153,8 +162,10 @@ check "the next record in the background" 'wait_for 40 "session | grep album | g
 check "and it plays" 'wait_for 15 playing'
 
 # A crash: the needle returns to its place.
-folder Anna
+folder Anna ru
 tap $((W / 2)) $((H * 4 / 10)); wait_for 30 playing; sleep 8
+next=$(sed -n 's/.*name="next">\(.*\)<.*/\1/p' "$(dirname "$0")/../../android/res/values-ru/strings.xml")
+check "the notification follows the language" 'button "$next"'
 adb shell "kill -SEGV \$(pidof $app)"; sleep 4
 check "a crash leaves a mark" 'adb shell ls $home/crashed > /dev/null 2>&1'
 adb shell am start -W -n $app/.JukeboxActivity

@@ -67,6 +67,9 @@ int main(int argc, char **argv)
         QObject::connect(&machine, &Machine::quitRequested, &app, &QCoreApplication::quit);
         QObject::connect(&machine, &Machine::leaveRequested, &app, [] { android::leave(); });
 
+        android::speak(machine.settings().language);
+        QObject::connect(&machine, &Machine::languageChanged, &app, [](const QString &code) { android::speak(code); });
+
         // Without permission the folders look empty, so it comes before the choice of a folder.
         bool wantsFolder = false;
         QString startAt;

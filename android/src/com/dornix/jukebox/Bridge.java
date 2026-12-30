@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -21,6 +22,7 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.Locale;
 
 /** What the C++ side (src/system/android.cpp) asks of Android. */
 public class Bridge {
@@ -38,6 +40,19 @@ public class Bridge {
         } catch (UnsatisfiedLinkError e) {
             Log.d(TAG, "the C++ side is still loading"); // it begins as if it were in sight
         }
+    }
+
+    private static volatile String language = "en";
+
+    static void speak(String code) {
+        language = code;
+    }
+
+    /** In the language of the jukebox, whichever the tablet itself speaks. */
+    static String text(Context context, int id) {
+        final Configuration own = new Configuration(context.getResources().getConfiguration());
+        own.setLocale(Locale.forLanguageTag(language));
+        return context.createConfigurationContext(own).getString(id);
     }
 
     private static final HashMap<String, ServiceConnection> librarians = new HashMap<>();
@@ -82,7 +97,7 @@ public class Bridge {
                 a.requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE}, JukeboxActivity.ALLOW_FILES);
                 return;
             }
-            Toast.makeText(a, R.string.allow_files, Toast.LENGTH_LONG).show();
+            Toast.makeText(a, text(a, R.string.allow_files), Toast.LENGTH_LONG).show();
             try {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName())));
             } catch (ActivityNotFoundException e) {
@@ -125,7 +140,7 @@ public class Bridge {
         final String path = pathOf(a, tree);
         if (path == null || !new File(path).isDirectory()) {
             Log.w(TAG, "no path for " + tree);
-            Toast.makeText(a, R.string.no_such_folder, Toast.LENGTH_LONG).show();
+            Toast.makeText(a, text(a, R.string.no_such_folder), Toast.LENGTH_LONG).show();
             return;
         }
         folderPicked(path);
